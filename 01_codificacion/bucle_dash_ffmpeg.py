@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Crea versiones en bucle de videos DASH cortos con ffmpeg, SIN recodificar (-c copy).
-Se ejecuta en el PC (Windows) que tiene ffmpeg; luego se copian las carpetas al servidor.
-
-Uso (cmd):
-    python bucle_dash_ffmpeg.py <carpeta_videos> <carpeta_salida> 60 akiyo FourPeople noticiass ...
-
-Ejemplo:
-    python bucle_dash_ffmpeg.py D:\\videos D:\\videos_bucle 60 akiyo FourPeople noticiass sports rush entrevista deportes stefan
-
-Por cada video crea <carpeta_salida>\\<video>_60s\\ con las mismas calidades, resoluciones
-y bitrates declarados que el original, y al final imprime las líneas para videos.json.
-"""
+"""Crea versiones en bucle de videos DASH cortos con ffmpeg"""
 import sys, re, math, json, shutil, subprocess, tempfile, xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -42,7 +31,7 @@ def hacer_bucle(origen, salida, vid, dur):
     raiz = ET.parse(src / 'manifest.mpd').getroot()
     m = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?', raiz.get('mediaPresentationDuration', ''))
     dur_orig = sum(float(x or 0) * k for x, k in zip(m.groups(), (3600, 60, 1)))
-    vueltas = max(1, math.ceil(dur / dur_orig - 0.01))     # vueltas necesarias (la última se recorta si sobra)
+    vueltas = max(1, math.ceil(dur / dur_orig - 0.01))     
     nuevo = f'{vid}_{int(dur)}s'
     dst = salida / nuevo
     shutil.rmtree(dst, ignore_errors=True); dst.mkdir(parents=True)
@@ -64,25 +53,24 @@ def hacer_bucle(origen, salida, vid, dur):
                     o.write((src / f).read_bytes())
             bucle = tmp / f'bucle{i}.mp4'
             corte = []
-            if vueltas * dur_orig > dur + 0.5:          # sobra parte de la última vuelta (p. ej. 40 s -> 60 s, 120 s -> 60 s)
+            if vueltas * dur_orig > dur + 0.5:         
                 r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
                                     'stream=r_frame_rate', '-of', 'csv=p=0', str(unido)],
                                    capture_output=True, text=True, check=True).stdout.strip().split('\n')[0]
                 num, den = (r.split('/') + ['1'])[:2]
-                corte = ['-frames:v', str(round(dur * float(num) / float(den)))]   # corte exacto por n.º de fotogramas
+                corte = ['-frames:v', str(round(dur * float(num) / float(den)))]   
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-stream_loop', str(vueltas - 1), '-i', str(unido),
                             *corte, '-map', '0:v:0', '-c', 'copy', str(bucle)], check=True)
             entradas.append(bucle)
 
-        # Empaqueta cada calidad por separado (ffmpeg no admite relaciones de aspecto
-        # distintas en un mismo AdaptationSet) y luego une las calidades en un solo MPD.
+        # Empaqueta cada calidad por separado
         bloques = []; durs = []; maxseg = []
         for i, e in enumerate(entradas):
             mpd_i = dst / f'_rep{i}.mpd'
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(Path(e).resolve()), '-map', '0:v:0', '-c', 'copy',
                             '-f', 'dash', '-seg_duration', f'{segdur:g}', '-use_template', '1', '-use_timeline', '1',
                             '-init_seg_name', f'init-{i}.m4s', '-media_seg_name', f'chunk-{i}-$Number%05d$.m4s',
-                            mpd_i.name], check=True, cwd=dst)   # cwd: en Windows ffmpeg escribe los segmentos en la carpeta actual
+                            mpd_i.name], check=True, cwd=dst)   
             t = mpd_i.read_text(encoding='utf-8')
             if i == 0:
                 base = t
@@ -106,7 +94,7 @@ def hacer_bucle(origen, salida, vid, dur):
     txt = re.sub(r'(<AdaptationSet\b[^>]*?) (?:maxWidth|maxHeight|par)="[^"]*"', r'\1', txt)
     txt = txt.replace(' bitstreamSwitching="true"', '')
 
-    # Conserva el bitrate DECLARADO original de cada calidad (es parte del escenario)
+    # Conserva el bitrate
     def fijar(m):
         bw = reps[int(m.group(1))][0].get('bandwidth'); tag = m.group(0)
         if 'bandwidth=' in tag:
