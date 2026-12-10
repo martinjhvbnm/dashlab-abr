@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+# videos, resultados y modelos pesados (no se suben)
+videos/
+experimentos*/
+resultados*/
+*.m4s
+*.mp4
+*.y4m
+*.pcapng
+*.pth
+!04_servidor/models/*.pth
+corridas/
+clips/
+figuras/
+venv/
+clave_clips.csv
+VideosNuevos/
+DCT_Energy_Dynamic_Ladder*/
+*.yuv

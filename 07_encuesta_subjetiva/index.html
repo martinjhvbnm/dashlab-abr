@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<!-- Encuesta subjetiva de calidad de video (DASHLab): mosaicos de 5 clips calificados con escala ACR de 5 niveles. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuesta de calidad de video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Paleta neutra de sala de pruebas: fondo gris, estrellas en ámbar y acciones en azul */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f0,#202124);--card:light-dark(#ffffff,#2a2b2f);--ink:light-dark(#1b1c1e,#ececea);--mute:light-dark(#5f6166,#a7a9ad);--line:light-dark(#d9d9d6,#3a3b40);--act:#2456c9;--star:#f2a516;--room:#3d3e41}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,Arial,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 8px}
+p{margin:0 0 12px}
+button{font:inherit;cursor:pointer}
+.btn{min-height:46px;padding:10px 22px;border-radius:10px;border:1px solid transparent;background:var(--act);color:#fff;font-weight:600}
+.btn:disabled{background:var(--line);color:var(--mute);cursor:not-allowed}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:focus-visible,.star:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.screen{display:none}.screen.on{display:block}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(24px,5vw,56px) 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px);margin-bottom:16px}
+.note{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0}
+.scale div{border:1px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;font-size:14px}
+.scale b{display:block;color:var(--star);font-size:18px;letter-spacing:1px}
+.check{display:flex;gap:10px;align-items:flex-start;margin:14px 0}
+.check input{width:22px;height:22px;flex:none;margin-top:2px}
+ul.look{margin:6px 0 12px;padding-left:20px}
+.test{font-size:13px;color:var(--mute);border-top:1px dashed var(--line);margin-top:18px;padding-top:12px}
+</style>
+<section class="screen on" id="s-inicio"><div class="wrap">
+  <h1>Encuesta de calidad de video</h1>
+  <p>Trabajo de titulación de Ingeniería en Telecomunicaciones. Le mostraremos videos reproducidos por <strong>streaming</strong> bajo una conexión de internet limitada y le pediremos que califique la <strong>calidad que percibe</strong> en cada uno.</p>
+  <div class="card">
+    <h2>Cómo funciona</h2>
+    <p>Son <strong>dos partes</strong>. En cada una verá <strong>cinco videos a la vez</strong>, que se repiten en bucle. Califique cada video con <strong>1 a 5 estrellas</strong>:</p>
+    <div class="scale">
+      <div><b>★</b>1<br>Mala</div><div><b>★★</b>2<br>Pobre</div><div><b>★★★</b>3<br>Aceptable</div><div><b>★★★★</b>4<br>Buena</div><div><b>★★★★★</b>5<br>Excelente</div>
+    </div>
+    <p>Fíjese en la experiencia completa, como si lo estuviera viendo en casa:</p>
+    <ul class="look"><li>qué tan nítida se ve la imagen,</li><li>si el video se congela o se detiene,</li><li>si la calidad cambia de golpe mientras se reproduce.</li></ul>
+    <p class="note">No hay respuestas correctas ni incorrectas. Duración aproximada: 8 minutos. Use una computadora o laptop, con el navegador en pantalla completa.</p>
+  </div>
+  <div class="card">
+    <h2>Consentimiento</h2>
+    <p class="note">La participación es voluntaria y anónima: no se piden nombres ni correos. Las respuestas se usan solo con fines académicos y de forma agregada. Puede abandonar la encuesta en cualquier momento.</p>
+    <label class="check"><input type="checkbox" id="acepto"><span>He leído la información y acepto participar.</span></label>
+    <button class="btn" id="b-inicio" disabled>Comenzar</button>
+  </div>
+  <p class="test" id="modo-prueba" hidden>Modo de prueba: los videos son de ejemplo y las respuestas no se envían a ningún lugar.</p>
+</div></section>
+
+<style>
+.form{display:grid;gap:16px}
+.field label{display:block;font-weight:600;margin-bottom:6px}
+select,input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--act);transition:width .2s}
+</style>
+<section class="screen" id="s-perfil"><div class="wrap">
+  <h1>Antes de empezar</h1>
+  <p class="note">Unas preguntas breves para describir a los participantes. Mientras responde, se cargan los videos.</p>
+  <div class="card form">
+    <div class="two">
+      <div class="field"><label for="p-edad">Edad</label>
+        <select id="p-edad"><option value="">Seleccione</option><option>Menos de 18</option><option>18 a 21</option><option>22 a 25</option><option>26 a 30</option><option>Más de 30</option></select></div>
+      <div class="field"><label for="p-rol">Usted es</label>
+        <select id="p-rol"><option value="">Seleccione</option><option>Estudiante</option><option>Docente</option><option>Otro</option></select></div>
+    </div>
+    <div class="two">
+      <div class="field"><label for="p-carrera">Carrera</label><input type="text" id="p-carrera" autocomplete="off" placeholder="Por ejemplo, Telecomunicaciones"></div>
+      <div class="field"><label for="p-ciclo">Ciclo o semestre (si aplica)</label>
+        <select id="p-ciclo"><option value="">No aplica</option><option>1–2</option><option>3–4</option><option>5–6</option><option>7–8</option><option>9–10</option></select></div>
+    </div>
+    <div class="field"><label for="p-frec">¿Con qué frecuencia ve videos por internet (YouTube, Netflix, transmisiones en vivo)?</label>
+      <select id="p-frec"><option value="">Seleccione</option><option>Todos los días</option><option>Varias veces por semana</option><option>Una vez por semana o menos</option><option>Casi nunca</option></select></div>
+    <div class="field"><label for="p-vista">¿Usa lentes o gafas para ver la pantalla?</label>
+      <select id="p-vista"><option value="">Seleccione</option><option>No los necesito</option><option>Sí, y los tengo puestos</option><option>Sí, pero no los tengo puestos</option></select></div>
+  </div>
+  <div class="card">
+    <strong>Cargando videos</strong>
+    <div class="bar"><i id="carga-bar"></i></div>
+    <span class="note" id="carga-txt">Preparando…</span>
+    <span class="note">Use de preferencia una conexión WiFi estable: los videos se descargan completos antes de verlos para que su conexión no influya en lo que observa.</span>
+  </div>
+  <button class="btn" id="b-perfil" disabled>Continuar</button>
+  <span class="note" id="perfil-falta" style="margin-left:10px"></span>
+</div></section>
+
+<style>
+.room{background:var(--room);color:#ececea;min-height:100vh;padding:16px max(2vw,12px) 24px}
+.room-head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;max-width:1500px;margin:0 auto 12px}
+.room-head h2{margin:0;font-size:20px}
+.room-head p{margin:0;color:#c9cacc;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:1500px;margin:0 auto}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}}
+.tile{background:#2c2d30;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.tile video{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;display:block;object-fit:contain}
+.tile-top{display:flex;justify-content:space-between;align-items:center}
+.tag{font-weight:700;font-size:17px}
+.zoom{background:transparent;border:1px solid #55575c;color:#ececea;border-radius:8px;min-height:36px;padding:4px 12px;font-size:14px}
+.stars{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.star{width:44px;height:44px;border:0;background:transparent;font-size:32px;line-height:1;color:#5b5d62;padding:0;border-radius:8px}
+.star.on{color:var(--star)}
+.star:hover{color:#f7c766}
+.val{font-size:15px;color:#c9cacc;min-width:8em;margin-left:6px}
+.panel{background:transparent;border:1px dashed #55575c;justify-content:center;padding:18px}
+.panel .bar{background:#4a4b50}
+.panel .btn:disabled{background:#4a4b50;color:#9c9ea2}
+.panel .btn.sec{color:#ececea;border-color:#55575c}
+.prog{font-size:15px;color:#c9cacc}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:20px;z-index:10;flex-direction:column;gap:12px}
+.modal.on{display:flex}
+.modal video{max-width:min(1400px,100%);max-height:80vh;width:100%;background:#000;border-radius:8px}
+</style>
+<section class="screen" id="s-exp"><div class="room">
+  <div class="room-head">
+    <h2 id="exp-titulo">Parte 1 de 2</h2>
+    <p>Observe los cinco videos y califique cada uno. Puede ampliar cualquiera para verlo en detalle.</p>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Video ampliado">
+  <video id="modal-v" muted playsinline loop></video>
+  <button class="btn sec" id="modal-x" style="color:#fff;border-color:#777">Cerrar (Esc)</button>
+</div></section>
+
+<style>
+.ok{font-size:56px;line-height:1;color:#2e8b57;margin-bottom:8px}
+pre.json{max-height:220px;overflow:auto;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<section class="screen" id="s-pausa"><div class="wrap">
+  <h1>Parte 1 completada</h1>
+  <p>Gracias. Tome unos segundos de descanso. En la segunda parte verá otros cinco videos de un contenido distinto; califíquelos de la misma forma.</p>
+  <div class="card" id="carga2-card">
+    <strong>Cargando los videos de la parte 2</strong>
+    <div class="bar"><i id="carga2-bar"></i></div>
+    <span class="note" id="carga2-txt">Preparando…</span>
+  </div>
+  <button class="btn" id="b-pausa" disabled>Ir a la parte 2</button>
+</div></section>
+
+<section class="screen" id="s-fin"><div class="wrap">
+  <h1>Último paso</h1>
+  <div class="card">
+    <div class="field"><label for="p-coment">Comentarios (opcional): ¿qué fue lo que más afectó su calificación?</label>
+      <textarea id="p-coment" rows="3" maxlength="600"></textarea></div>
+  </div>
+  <button class="btn" id="b-enviar">Enviar respuestas</button>
+  <p class="note" id="envio-txt" style="margin-top:12px"></p>
+</div></section>
+
+<section class="screen" id="s-gracias"><div class="wrap">
+  <div class="ok">✓</div>
+  <h1>¡Muchas gracias por participar!</h1>
+  <p id="gracias-txt">Sus respuestas se guardaron correctamente. Ya puede cerrar esta página.</p>
+  <div class="card" id="respaldo" hidden>
+    <p><strong>Respaldo de sus respuestas.</strong> <span id="respaldo-txt"></span></p>
+    <button class="btn sec" id="b-copiar">Copiar respuestas</button>
+    <button class="btn sec" id="b-reintentar">Reintentar envío</button>
+    <pre class="json" id="json"></pre>
+  </div>
+</div></section>
+
+<script src="config.js"></script>
+<script>
+{
+const C = window.ENCUESTA || {experimentos:[],minSegundos:60,carpetaVideos:"videos/",endpoint:""};
+const $ = id => document.getElementById(id);
+const ESCALA = ["","Mala","Pobre","Aceptable","Buena","Excelente"];
+const LETRAS = ["A","B","C","D","E"];
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "p-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+const ahora = () => new Date().toISOString();
+const barajar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+const R = { participante: uid(), version: "1.0", inicio: null, fin: null, dispositivo: {}, perfil: {}, experimentos: [], comentario: "" };
+const blobs = {};
+let cargaLista = false;
+
+function ver(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); }
+if (!C.endpoint) $("modo-prueba").hidden = false;
+
+/* --- Inicio --- */
+$("acepto").addEventListener("change", e => { $("b-inicio").disabled = !e.target.checked; });
+$("b-inicio").addEventListener("click", () => {
+  R.inicio = ahora();
+  R.dispositivo = { navegador: navigator.userAgent, pantalla: screen.width + "x" + screen.height, ventana: innerWidth + "x" + innerHeight, dpr: devicePixelRatio || 1, tactil: "ontouchstart" in window };
+  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+  ver("s-perfil"); precargar(); revisarPerfil();
+});
+
+/* --- Perfil + precarga completa (evita congelamientos por la red del participante) --- */
+const campos = ["p-edad", "p-rol", "p-frec", "p-vista"];
+function revisarPerfil() {
+  const falta = campos.filter(id => !$(id).value).length;
+  $("b-perfil").disabled = falta > 0 || !cargaLista;
+  $("perfil-falta").textContent = falta ? "Faltan " + falta + " respuestas." : (cargaLista ? "" : "Esperando a que terminen de cargar los videos…");
+}
+["p-edad", "p-rol", "p-carrera", "p-ciclo", "p-frec", "p-vista"].forEach(id => $(id).addEventListener("input", revisarPerfil));
+
+/* Se descarga primero la parte 1 (habilita "Continuar") y la parte 2 sigue en segundo plano
+   mientras el participante hace la parte 1, así la espera inicial es sólo de 5 videos. */
+const listas = [false, false];
+async function cargarClip(c, alAvanzar) {
+  for (let intento = 0; intento < 3; intento++) {
+    try {
+      const res = await fetch(C.carpetaVideos + c + ".mp4", { cache: "force-cache" });
+      if (!res.ok) throw new Error(res.status);
+      const total = +res.headers.get("content-length") || 0;
+      const lector = res.body ? res.body.getReader() : null;
+      if (!lector) { blobs[c] = URL.createObjectURL(await res.blob()); return true; }
+      const partes = []; let rec = 0;
+      for (;;) { const { done, value } = await lector.read(); if (done) break; partes.push(value); rec += value.length; if (total) alAvanzar(rec / total); }
+      blobs[c] = URL.createObjectURL(new Blob(partes, { type: "video/mp4" }));
+      return true;
+    } catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+  }
+  return false;
+}
+async function cargarParte(n, barra, texto) {
+  const lista = C.experimentos[n].clips;
+  let hechos = 0;
+  const pintar = extra => {
+    const pct = Math.round(((hechos + extra) / lista.length) * 100);
+    $(barra).style.width = pct + "%";
+    $(texto).textContent = "Video " + Math.min(hechos + 1, lista.length) + " de " + lista.length + " (" + pct + " %)";
+  };
+  for (const c of lista) {
+    if (!(await cargarClip(c, pintar))) { $(texto).textContent = "No se pudo cargar un video. Revise su conexión y recargue la página."; return false; }
+    hechos++; pintar(0);
+  }
+  $(texto).textContent = "Videos listos.";
+  listas[n] = true;
+  return true;
+}
+async function precargar() {
+  if (!(await cargarParte(0, "carga-bar", "carga-txt"))) return;
+  cargaLista = true; revisarPerfil();
+  for (let n = 1; n < C.experimentos.length; n++) {
+    if (!(await cargarParte(n, "carga2-bar", "carga2-txt"))) return;
+    $("b-pausa").disabled = false;
+  }
+}
+
+$("b-perfil").addEventListener("click", () => {
+  R.perfil = { edad: $("p-edad").value, rol: $("p-rol").value, carrera: $("p-carrera").value.trim(), ciclo: $("p-ciclo").value, frecuencia_streaming: $("p-frec").value, lentes: $("p-vista").value };
+  iniciarExp(0);
+});
+
+/* --- Experimento: mosaico de 5 videos en orden aleatorio --- */
+let E = null, reloj = null;
+function iniciarExp(n) {
+  const def = C.experimentos[n];
+  const orden = barajar(def.clips);
+  E = { n, id: def.id, inicio: Date.now(), orden: orden.map((clip, i) => ({ letra: LETRAS[i], clip })), calificaciones: {}, cambios: {}, ampliaciones: {}, segundos: 0 };
+  $("exp-titulo").textContent = def.titulo;
+  const g = $("grid");
+  g.innerHTML = E.orden.map((o, i) => `
+    <div class="tile" data-clip="${o.clip}">
+      <div class="tile-top"><span class="tag">Video ${o.letra}</span><button class="zoom" data-i="${i}">Ampliar</button></div>
+      <video muted playsinline loop preload="auto"></video>
+      <div class="stars" role="radiogroup" aria-label="Calificación del video ${o.letra}">
+        ${[1, 2, 3, 4, 5].map(k => `<button class="star" role="radio" aria-checked="false" aria-label="${k} de 5: ${ESCALA[k]}" data-k="${k}">★</button>`).join("")}
+        <span class="val">Sin calificar</span>
+      </div>
+    </div>`).join("") + `
+    <div class="tile panel">
+      <span class="prog" id="prog-txt"></span>
+      <div class="bar"><i id="prog-bar"></i></div>
+      <span class="prog" id="prog-cal"></span>
+      <button class="btn sec" id="b-sync">Reiniciar los cinco videos</button>
+      <button class="btn" id="b-sig" disabled>Continuar</button>
+    </div>`;
+  const vids = [...g.querySelectorAll(".tile video")];
+  vids.forEach((v, i) => { v.src = blobs[E.orden[i].clip]; });
+  Promise.all(vids.map(v => new Promise(r => { if (v.readyState >= 3) r(); else v.addEventListener("canplay", r, { once: true }); })))
+    .then(() => vids.forEach(v => { v.currentTime = 0; v.play().catch(() => {}); }));
+  g.querySelectorAll(".tile[data-clip]").forEach(t => {
+    const clip = t.dataset.clip, botones = [...t.querySelectorAll(".star")], val = t.querySelector(".val");
+    const pintar = k => botones.forEach(b => { const on = +b.dataset.k <= k; b.classList.toggle("on", on); b.setAttribute("aria-checked", +b.dataset.k === k ? "true" : "false"); });
+    botones.forEach(b => {
+      b.addEventListener("click", () => { const k = +b.dataset.k; E.calificaciones[clip] = k; E.cambios[clip] = (E.cambios[clip] || 0) + 1; pintar(k); val.textContent = k + " · " + ESCALA[k]; estado(); });
+      b.addEventListener("mouseenter", () => pintar(+b.dataset.k));
+      b.addEventListener("mouseleave", () => pintar(E.calificaciones[clip] || 0));
+      b.addEventListener("keydown", ev => { const k = +b.dataset.k; if (ev.key === "ArrowRight" && k < 5) botones[k].focus(); if (ev.key === "ArrowLeft" && k > 1) botones[k - 2].focus(); });
+    });
+  });
+  g.querySelectorAll(".zoom").forEach(b => b.addEventListener("click", () => {
+    const o = E.orden[+b.dataset.i], src = vids[+b.dataset.i];
+    E.ampliaciones[o.clip] = (E.ampliaciones[o.clip] || 0) + 1;
+    const mv = $("modal-v"); mv.src = blobs[o.clip]; mv.currentTime = src.currentTime; mv.play().catch(() => {});
+    $("modal").classList.add("on"); $("modal-x").focus();
+  }));
+  $("b-sync").addEventListener("click", () => vids.forEach(v => { v.currentTime = 0; v.play().catch(() => {}); }));
+  $("b-sig").addEventListener("click", terminarExp);
+  clearInterval(reloj); reloj = setInterval(estado, 500);
+  ver("s-exp"); estado();
+}
+function minimo() {
+  const vids = [...document.querySelectorAll(".tile video")];
+  const d = Math.max(0, ...vids.map(v => isFinite(v.duration) ? v.duration : 0));
+  return Math.max(C.minSegundos || 0, Math.ceil(d));
+}
+function estado() {
+  if (!E) return;
+  const pas = (Date.now() - E.inicio) / 1000, min = minimo(), n = Object.keys(E.calificaciones).length;
+  const t = Math.min(1, pas / min);
+  $("prog-bar").style.width = Math.round(t * 100) + "%";
+  $("prog-txt").textContent = t < 1 ? "Observe los videos al menos " + Math.ceil(min - pas) + " s más." : "Tiempo mínimo de observación cumplido.";
+  $("prog-cal").textContent = "Videos calificados: " + n + " de 5";
+  $("b-sig").disabled = !(t >= 1 && n === 5);
+}
+function cerrarModal() { const m = $("modal"); if (!m.classList.contains("on")) return; m.classList.remove("on"); $("modal-v").pause(); }
+$("modal-x").addEventListener("click", cerrarModal);
+$("modal").addEventListener("click", e => { if (e.target.id === "modal") cerrarModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarModal(); });
+
+function terminarExp() {
+  clearInterval(reloj);
+  document.querySelectorAll(".tile video").forEach(v => v.pause());
+  R.experimentos.push({ id: E.id, orden: E.orden, calificaciones: E.calificaciones, cambios_de_calificacion: E.cambios, ampliaciones: E.ampliaciones, segundos: Math.round((Date.now() - E.inicio) / 1000) });
+  const n = E.n; E = null;
+  if (n + 1 < C.experimentos.length) ver("s-pausa"); else ver("s-fin");
+}
+$("b-pausa").addEventListener("click", () => iniciarExp(1));
+
+/* --- Envío: Google Apps Script; si falla, respaldo local --- */
+async function enviar() {
+  if (!C.endpoint) return false;
+  try { const r = await fetch(C.endpoint, { method: "POST", body: JSON.stringify(R) }); return r.ok || r.type === "opaque"; }
+  catch (e) { try { await fetch(C.endpoint, { method: "POST", mode: "no-cors", body: JSON.stringify(R) }); return true; } catch (e2) { return false; } }
+}
+async function finalizar() {
+  $("b-enviar").disabled = true; $("envio-txt").textContent = "Enviando…";
+  R.fin = ahora(); R.comentario = $("p-coment").value.trim();
+  const ok = await enviar();
+  const pend = JSON.parse(store("encuesta_pendientes") || "[]");
+  if (!ok) { pend.push(R); store("encuesta_pendientes", JSON.stringify(pend)); }
+  store("encuesta_hecha", R.participante);
+  $("json").textContent = JSON.stringify(R, null, 2);
+  if (!ok) {
+    $("gracias-txt").textContent = C.endpoint ? "No se pudo enviar en este momento. Pulse «Reintentar envío» o copie sus respuestas y envíelas a los autores." : "Modo de prueba: estas son las respuestas que se enviarían.";
+    $("respaldo-txt").textContent = C.endpoint ? "Se guardó una copia en este navegador." : "";
+    $("respaldo").hidden = false;
+  }
+  ver("s-gracias");
+}
+$("b-enviar").addEventListener("click", finalizar);
+$("b-reintentar").addEventListener("click", async () => {
+  const ok = await enviar();
+  $("respaldo-txt").textContent = ok ? "Enviado correctamente. ¡Gracias!" : "Todavía no se pudo enviar.";
+  if (ok) store("encuesta_pendientes", "[]");
+});
+$("b-copiar").addEventListener("click", () => {
+  navigator.clipboard.writeText(JSON.stringify(R)).then(() => { $("respaldo-txt").textContent = "Copiado al portapapeles."; }).catch(() => { $("respaldo-txt").textContent = "Seleccione el texto de abajo y cópielo."; });
+});
+window.addEventListener("beforeunload", e => { if (R.inicio && !R.fin) { e.preventDefault(); e.returnValue = ""; } });
+}
+</script>
+</body>
+</html>

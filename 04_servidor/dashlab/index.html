@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- DASHLab: reproductor dash.js con selección de video y algoritmo ABR, métricas en vivo y exportación de cada sesión en JSON. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DASHLab · Adaptive Streaming Research Platform</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M3 20c4 0 4-9 8-9s4 12 8 12 4-15 10-15" fill="none" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/><defs><linearGradient id="g"><stop offset="0" stop-color="#8b6cff"/><stop offset="1" stop-color="#4cc9ff"/></linearGradient></defs></svg>
+    <div><h1>DASHLab</h1><p>Adaptive Streaming Research Platform</p></div>
+  </div>
+  <div class="pill" id="statusPill"><i></i><span>Sin video cargado</span></div>
+</header>
+
+<main class="layout">
+  <section class="stage">
+    <div class="screen" id="screen">
+      <video id="video" playsinline></video>
+      <div class="empty" id="empty"><b>Aún no hay video</b><span>Elige un MPD en el panel y pulsa Cargar video.</span></div>
+      <div class="controls">
+        <button id="btnPlay" class="ic" aria-label="Reproducir"><svg viewBox="0 0 24 24"><path id="icoPlay" d="M8 5v14l11-7z"/></svg></button>
+        <span class="time" id="tCur">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Progreso">
+        <span class="time" id="tDur">0:00</span>
+        <input id="vol" type="range" min="0" max="100" value="80" aria-label="Volumen">
+        <span class="badge" id="qBadge">—</span>
+        <button id="btnFs" class="ic" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/></svg></button>
+      </div>
+    </div>
+    <div class="bufferline"><div id="bufFill"></div></div>
+
+    <div class="tiles">
+      <div class="tile"><small>Bitrate</small><b id="mBitrate">—</b><em>kbps</em></div>
+      <div class="tile"><small>Resolución</small><b id="mRes">—</b><em>&nbsp;</em></div>
+      <div class="tile"><small>Búfer</small><b id="mBuf">—</b><em>s</em></div>
+      <div class="tile"><small>Throughput</small><b id="mThr">—</b><em>kbps</em></div>
+    </div>
+
+    <div class="card charts">
+      <h2>Gráficos en vivo</h2>
+      <div class="cgrid">
+        <figure><figcaption>Bitrate seleccionado (kbps)</figcaption><div class="cbox"><canvas id="cBitrate"></canvas></div></figure>
+        <figure><figcaption>Throughput estimado (kbps)</figcaption><div class="cbox"><canvas id="cThr"></canvas></div></figure>
+        <figure><figcaption>Nivel del búfer (s)</figcaption><div class="cbox"><canvas id="cBuf"></canvas></div></figure>
+        <figure><figcaption>Nivel de calidad (0 = más baja)</figcaption><div class="cbox"><canvas id="cQ"></canvas></div></figure>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>Experimento</h2>
+      <label>Identificador<input id="expId" type="text"></label>
+      <label>Video
+        <select id="videoSel">
+          
+          <option value="custom">Otra URL de MPD…</option>
+        </select>
+      </label>
+      <input id="mpdUrl" type="url" placeholder="http://192.168.x.x/videos/mi/manifest.mpd" hidden>
+      <label>Traza de red aplicada (opcional)<input id="traceName" type="text" placeholder="ej. traza_4-3-2-1-0-2-4"></label>
+      <button class="primary" id="btnLoad">Cargar video</button>
+    </div>
+
+    <div class="card">
+      <h2>Algoritmo ABR</h2>
+      <div class="algos" id="algos"></div>
+      <label id="fixedBox" hidden style="margin:12px 0 0">Calidad fija<select id="fixedQ"></select></label>
+    </div>
+
+    <div class="card">
+      <h2>Sesión</h2>
+      <dl class="stats">
+        <div><dt>Algoritmo activo</dt><dd id="sAbr">—</dd></div>
+        <div><dt>Tiempo reproducido</dt><dd id="sTime">0:00</dd></div>
+        <div><dt>Interrupciones</dt><dd id="sStalls">0</dd></div>
+        <div><dt>Cambios de calidad</dt><dd id="sSwitch">0</dd></div>
+      </dl>
+      <div class="exp"><button class="ghost" id="btnCsv">Exportar CSV</button><button class="ghost" id="btnJson">Exportar JSON</button></div>
+    </div>
+
+    <div class="card log">
+      <h2>Registro de eventos</h2>
+      <ol id="log"><li class="muted">Sin eventos todavía.</li></ol>
+    </div>
+  </aside>
+</main>
+
+<script src="vendor/dash.all.min.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script src="abr.js?v=3"></script>
+<script src="app.js?v=5"></script>
+</body>
+</html>
