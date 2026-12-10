@@ -46,9 +46,9 @@ def cargar_evaluacion(ruta):
     return ev
 
 
-# ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 # MPD: lista de archivos por calidad
-# ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 def plantilla(p, rep, num=None, t=None):
     """Sustituye los identificadores de una plantilla DASH ($RepresentationID$, $Number$, $Time$)."""
     p = p.replace("$RepresentationID$", rep.get("id")).replace("$Bandwidth$", rep.get("bandwidth", ""))
@@ -88,9 +88,9 @@ def calidades_mpd(carpeta):
     return salida
 
 
-# ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 # Selección de la repetición representativa
-# ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 def elegir(df, firmas):
     """Elige por video y algoritmo la repetición representativa, sin repetir sesiones idénticas."""
     feats = ["bitrate_prom_kbps", "tiempo_interrupciones_s", "n_interrupciones", "n_cambios_calidad"]
@@ -122,9 +122,9 @@ def elegir(df, firmas):
     return pd.DataFrame(elegidas)
 
 
-# ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 # Reconstrucción
-# ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 def ff(args):
     """Ejecuta ffmpeg y detiene el script si falla."""
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"] + args, check=True)

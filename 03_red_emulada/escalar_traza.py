@@ -18,6 +18,9 @@ import sys
 import numpy as np
 
 
+# --------------------------------------------------------------------------
+# Lectura de la traza
+# --------------------------------------------------------------------------
 def leer(ruta):
     """Lee una traza y devuelve los instantes, las tasas en Mbps y la duración de cada muestra."""
     t, v = [], []
@@ -41,6 +44,9 @@ def stats(nombre, v, d):
     return media
 
 
+# --------------------------------------------------------------------------
+# Programa principal
+# --------------------------------------------------------------------------
 def main():
     """Escala la traza a la media pedida o, con --info, solo muestra sus estadísticas."""
     ap = argparse.ArgumentParser(description="Escala una traza de red a una media dada")

@@ -31,6 +31,9 @@ app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
+# --------------------------------------------------------------------------
+# Configuración y modelo
+# --------------------------------------------------------------------------
 A_DIM = 6
 S_LEN = 8
 BUFFER_NORM_FACTOR = 10.0
@@ -85,6 +88,9 @@ pensieve_model = cargar("models/pensieve_ppo.pth", "Pensieve-PPO")
 comyco_model = cargar("models/comyco.pth", "Comyco")
 
 
+# --------------------------------------------------------------------------
+# Construcción del estado
+# --------------------------------------------------------------------------
 class StateInput(BaseModel):
     """Medidas que envía el reproductor en cada petición."""
     buffer_s: float = 0.0
@@ -137,6 +143,9 @@ def inferir(modelo, nombre, d: StateInput):
     return {"quality": mapa[accion], "action": accion, "probabilities": probs.tolist()}
 
 
+# --------------------------------------------------------------------------
+# Servicio web
+# --------------------------------------------------------------------------
 @app.get("/")
 def home():
     """Comprueba que el servidor está activo."""

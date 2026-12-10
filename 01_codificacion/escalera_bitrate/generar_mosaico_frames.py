@@ -252,6 +252,7 @@ def crear_mosaico(imagenes, titulos, suptitulo, recortar):
 # Programa principal
 # --------------------------------------------------------------------------
 def main():
+    """Extrae los cuadros de cada instante candidato y guarda los mosaicos completo y ampliado."""
     comprobar_ffmpeg()
     validar_zona(ZONA_ZOOM)
 

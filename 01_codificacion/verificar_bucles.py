@@ -16,6 +16,9 @@ from pathlib import Path
 NS = 'urn:mpeg:dash:schema:mpd:2011'; N = {'m': NS}
 
 
+# --------------------------------------------------------------------------
+# Lectura del MPD
+# --------------------------------------------------------------------------
 def iso(d):
     """Convierte una duración ISO 8601 del MPD (p. ej. PT1M0.5S) a segundos."""
     m = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?', d or '')
@@ -61,6 +64,9 @@ def leer(carpeta):
     return dur, reps
 
 
+# --------------------------------------------------------------------------
+# Verificación
+# --------------------------------------------------------------------------
 def continuidad(rep):
     """Une los segmentos de una calidad y revisa huecos de tiempo y errores de decodificación."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -81,6 +87,9 @@ def continuidad(rep):
         return f'{estado}: {len(pts)} fotogramas, {pts[0]:.2f}-{pts[-1] + paso:.2f} s, huecos={huecos}, errores_decodif={len(dec.stderr.splitlines())}'
 
 
+# --------------------------------------------------------------------------
+# Programa principal
+# --------------------------------------------------------------------------
 origen, bucles = Path(sys.argv[1]), Path(sys.argv[2])
 for vid in sys.argv[3:]:
     try:

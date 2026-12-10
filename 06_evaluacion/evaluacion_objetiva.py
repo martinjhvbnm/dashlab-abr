@@ -45,9 +45,9 @@ TIPOS = {"noticiass_60s": "En vivo", "deportes_60s": "En vivo", "sports_60s": "E
 RE_CAMBIO = re.compile(r"Calidad\s+(\d+)\s*→\s*(\d+)")
 
 
-# ----------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 # Lectura de datos
-# ----------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 def cargar(ruta):
     """Lee el JSON de una sesión; devuelve None si no se puede leer."""
     try:
@@ -172,9 +172,9 @@ def info_video(d, ctx, a):
     return info
 
 
-# ----------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 # Análisis de un experimento
-# ----------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 def escalera(info, muestras):
     """Devuelve {nivel: (kbps, resolución, fps)}; prioriza el MPD."""
     if info["reps"]:
@@ -193,6 +193,7 @@ def calidad_reproducida(eventos, muestras):
     q0 = cambios[0][1] if cambios else Counter(int(s["quality_index"]) for s in muestras).most_common(1)[0][0]
 
     def q_en(t):
+        """Nivel mostrado en el instante t."""
         q = q0
         for tc, _, nuevo in cambios:
             if tc <= t:
@@ -253,6 +254,7 @@ def analizar(d, a, ctx):
         raise ValueError("no hay niveles de calidad válidos")
 
     def nivel(q):
+        """Datos del nivel q, o del más cercano si no está en la escalera."""
         return lad[q] if q in lad else lad[min(lad, key=lambda k: abs(k - q))]
 
     fin = [e for e in ev if "Fin del experimento" in e["event"]]
@@ -309,9 +311,9 @@ def analizar(d, a, ctx):
     return fila, entrada
 
 
-# ----------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 # Gráficas
-# ----------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 def estilo():
     """Aplica el estilo común de las gráficas."""
     sns.set_theme(style="whitegrid", context="notebook", font_scale=1.0)
@@ -414,7 +416,7 @@ def fig_videos(df, carpeta, traza):
     guardar(fig, carpeta, f"fig3_comparacion_videos_{traza}")
 
 
-# ----------------------------------------------------------------------------
+# --------------------------------------------------------------------------
 def main():
     """Procesa todos los JSON, guarda las tablas y genera las gráficas."""
     ap = argparse.ArgumentParser(description="Evaluación objetiva de experimentos DASHLab")
@@ -487,6 +489,7 @@ def main():
                 "n_cambios_calidad", "amplitud_cambio_kbps", "n_interrupciones", "tiempo_interrupciones_s",
                 "ratio_rebuffering_pct", "retardo_inicio_s", "buffer_prom_s"]
     def resumir(claves, nombre):
+        """Guarda la tabla de medias y desviaciones agrupada por las claves indicadas."""
         r = df.groupby(claves)[metricas].agg(["mean", "std"]).round(3)
         r.columns = [f"{m}_{s}" for m, s in r.columns]
         r.insert(0, "n_experimentos", df.groupby(claves).size())

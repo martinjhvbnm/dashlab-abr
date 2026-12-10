@@ -24,7 +24,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-# ----------------------------- CONFIGURACIÓN ---------------------------------
+# --------------------------------------------------------------------------
+# Configuración
+# --------------------------------------------------------------------------
 NS3_SSH = "usuario@IP_RASPBERRY_NS3"  # cambiar por el usuario e IP de la Raspberry de NS-3
 URL = "http://10.10.10.1:8080/index.html"
 TRAZAS = ["traza_baja", "traza_media", "traza_alta"]
@@ -52,9 +54,11 @@ VIDEOS = {
     "gaming_1080p_60s":       2,   # 2230 kbps
     "park_joy_50fps_60s":     2,   # 1634 kbps
 }
-# -----------------------------------------------------------------------------
 
 
+# --------------------------------------------------------------------------
+# Funciones auxiliares
+# --------------------------------------------------------------------------
 def ssh(comando, timeout=90):
     """Ejecuta un comando en la Raspberry de NS-3 por SSH."""
     try:
@@ -93,6 +97,9 @@ def destino_de(video, traza, alg, run):
     return SALIDA / video / traza / f"{alg}_run{run:02d}.json"
 
 
+# --------------------------------------------------------------------------
+# Ejecución de una prueba
+# --------------------------------------------------------------------------
 def una_prueba(navegador, video, traza, alg, run):
     """Ejecuta una prueba completa y devuelve su estado."""
     nombre = f"{video}_{traza}_{alg}_run{run:02d}".lower()
@@ -185,6 +192,9 @@ def una_prueba(navegador, video, traza, alg, run):
     return estado, duracion
 
 
+# --------------------------------------------------------------------------
+# Programa principal
+# --------------------------------------------------------------------------
 def main():
     """Recorre todas las combinaciones de repetición, video, traza y algoritmo."""
     ap = argparse.ArgumentParser()

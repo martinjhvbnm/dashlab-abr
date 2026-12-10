@@ -1,8 +1,8 @@
-/**
- * Recibe las respuestas de la encuesta y las guarda en esta hoja de cálculo.
- * Hoja "Participantes": una fila por persona.  Hoja "Calificaciones": una fila por video calificado.
- * Publicar: Implementar > Nueva implementación > Aplicación web
- *           Ejecutar como: Yo · Quién tiene acceso: Cualquier usuario
+/*
+ * apps_script.gs
+ * Recibe las respuestas de la encuesta y las guarda en la hoja de cálculo: pestaña
+ * "Participantes" (una fila por persona) y "Calificaciones" (una fila por video calificado).
+ * Se publica como aplicación web (ejecutar como: yo; acceso: cualquier usuario).
  */
 function doPost(e) {
   var lock = LockService.getScriptLock();

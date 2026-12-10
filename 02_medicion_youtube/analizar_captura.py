@@ -22,6 +22,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
+# --------------------------------------------------------------------------
+# Lectura de la captura
+# --------------------------------------------------------------------------
 def leer(ruta):
     """Lee un CSV de Wireshark y devuelve (tiempo, origen, destino, bytes) por paquete."""
     with open(ruta, newline="", encoding="utf-8-sig", errors="replace") as f:
@@ -41,6 +44,9 @@ def leer(ruta):
     return datos
 
 
+# --------------------------------------------------------------------------
+# Análisis del tráfico
+# --------------------------------------------------------------------------
 def analizar(ruta, ip, ignorar_inicio, umbral_activo, carpeta_graf):
     """Calcula el tráfico por segundo hacia el cliente, sus indicadores y la gráfica de la captura."""
     datos = leer(ruta)
@@ -91,6 +97,9 @@ def analizar(ruta, ip, ignorar_inicio, umbral_activo, carpeta_graf):
     return res
 
 
+# --------------------------------------------------------------------------
+# Programa principal
+# --------------------------------------------------------------------------
 def main():
     """Procesa las capturas indicadas y guarda el resumen en resultados_captura/."""
     ap = argparse.ArgumentParser(description="Bitrate medio de una plataforma de streaming desde capturas de Wireshark")

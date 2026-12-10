@@ -144,6 +144,7 @@ def coma(valor, decimales=1):
 
 
 def estilo_ejes(ax, fuente):
+    """Aplica el tamaño de letra y la cuadrícula comunes a los ejes."""
     ax.tick_params(axis="both", labelsize=fuente)
     ax.set_axisbelow(True)
 
@@ -153,6 +154,7 @@ def estilo_ejes(ax, fuente):
 # --------------------------------------------------------------------------
 def dibujar_envolvente(ax, puntos, envolvente, escalera, fuente, titulo):
     # Puntos de prueba, un color por resolucion
+    """Dibuja los puntos de prueba, la envolvente convexa y los escalones elegidos."""
     for alto in RESOLUCIONES:
         xy = [(b, v) for b, v, h in puntos if h == alto]
         if xy:
@@ -185,6 +187,7 @@ def dibujar_envolvente(ax, puntos, envolvente, escalera, fuente, titulo):
 
 def dibujar_escalera(ax, escalera, fuente, titulo):
     # El escalon de mayor calidad queda arriba.
+    """Dibuja la escalera final, un escalón por barra, con su bitrate, VMAF y CRF."""
     n = len(escalera)
     bitrate_max = max(e["bitrate"] for e in escalera)
 
@@ -220,6 +223,7 @@ def rotular_literal(ax, letra, fuente):
 # --------------------------------------------------------------------------
 def main():
     # Las rutas se resuelven desde la carpeta donde esta este script.
+    """Genera las figuras de la envolvente, de la escalera y la figura compuesta."""
     carpeta_script = Path(__file__).resolve().parent
     ruta_analisis = carpeta_script / ARCHIVO_ANALISIS
     ruta_escalera = carpeta_script / ARCHIVO_ESCALERA

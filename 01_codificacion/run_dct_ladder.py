@@ -22,6 +22,9 @@ from collections import deque, Counter
 import numpy as np
 from scipy.fft import dctn
 
+# --------------------------------------------------------------------------
+# Configuración
+# --------------------------------------------------------------------------
 BASE_DIR     = Path(__file__).resolve().parent
 VIDEO_DIR    = BASE_DIR / "VideosNuevos" / "Procesados"
 OUTPUT_DIR   = BASE_DIR / "DCT_Energy_Dynamic_Ladder_v3_nuevos"
@@ -62,6 +65,9 @@ VIDEOS = [
     "sports.y4m",
 ]
 
+# --------------------------------------------------------------------------
+# Lectura del video
+# --------------------------------------------------------------------------
 def parse_y4m_header(path):
     """Lee la cabecera de un .y4m y devuelve ancho, alto, fps y bytes de croma por cuadro."""
     with open(path, 'rb') as f:
@@ -102,6 +108,9 @@ def iter_y_frames(path, w, h, cbytes):
             yield idx, np.frombuffer(data[:frame_bytes], dtype=np.uint8).reshape(h, w)
             idx += 1
 
+# --------------------------------------------------------------------------
+# Energía DCT y complejidad
+# --------------------------------------------------------------------------
 def spatial_energy(Y):
     """Energía media de alta frecuencia de la DCT 8x8 de un cuadro (E_s)."""
     h, w = Y.shape
@@ -146,6 +155,9 @@ def norm_log(x, p10, p90):
     v = np.log1p(max(0.0, x))
     return float(np.clip((v - p10) / max(1e-9, p90 - p10), 0.0, 1.0))
 
+# --------------------------------------------------------------------------
+# Construcción de la escalera
+# --------------------------------------------------------------------------
 def candidates_for(source_w, source_h):
     """Resoluciones candidatas que no superan la del video original."""
     cands = [(lab, rw, rh) for lab, rw, rh in RESOLUTIONS
@@ -207,6 +219,9 @@ def consolidate(per_segment):
         prev_res = res
     return keep
 
+# --------------------------------------------------------------------------
+# Codificación
+# --------------------------------------------------------------------------
 def encode_pair(src, out, rw, rh, b_kbps, fps):
     """Codifica un par resolución-bitrate con FFmpeg (H.264, GoP fijo)."""
     gop = max(1, int(round(fps * GOP_SEC)))
@@ -225,6 +240,9 @@ def encode_pair(src, out, rw, rh, b_kbps, fps):
         print(r.stderr[-400:])
     return r.returncode == 0
 
+# --------------------------------------------------------------------------
+# Programa principal
+# --------------------------------------------------------------------------
 def main():
     """Analiza los videos, calcula la escalera de cada uno y codifica sus representaciones."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

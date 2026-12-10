@@ -19,6 +19,9 @@ from pathlib import Path
 NS = 'urn:mpeg:dash:schema:mpd:2011'; N = {'m': NS}
 
 
+# --------------------------------------------------------------------------
+# Lectura del MPD
+# --------------------------------------------------------------------------
 def plantilla(p, rep, num=None, t=None):
     """Sustituye los identificadores de una plantilla DASH ($RepresentationID$, $Number$, $Time$)."""
     p = p.replace('$RepresentationID$', rep.get('id')).replace('$Bandwidth$', rep.get('bandwidth', ''))
@@ -41,6 +44,9 @@ def segmentos(tpl, rep):
     return lista, dur0 / float(tpl.get('timescale', 1))
 
 
+# --------------------------------------------------------------------------
+# Generación del video en bucle
+# --------------------------------------------------------------------------
 def hacer_bucle(origen, salida, vid, dur):
     """Repite cada calidad hasta la duración pedida y la reempaqueta en un nuevo MPD."""
     src = origen / vid
@@ -101,6 +107,7 @@ def hacer_bucle(origen, salida, vid, dur):
                 raise RuntimeError(f'ffmpeg no generó segmentos para la calidad {i}')
 
     def seg(d):
+        """Convierte una duración ISO 8601 a segundos."""
         m = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?', d)
         return sum(float(x or 0) * k for x, k in zip(m.groups(), (3600, 60, 1)))
     txt = re.sub(r'<Representation\b.*?</Representation>', lambda m: '\n\t\t\t'.join(bloques), base, count=1, flags=re.S)
@@ -113,6 +120,7 @@ def hacer_bucle(origen, salida, vid, dur):
 
     # Se conserva el bitrate declarado original de cada calidad
     def fijar(m):
+        """Restituye en la etiqueta Representation el bandwidth original."""
         bw = reps[int(m.group(1))][0].get('bandwidth'); tag = m.group(0)
         if 'bandwidth=' in tag:
             return re.sub(r'bandwidth="\d+"', f'bandwidth="{bw}"', tag)
@@ -128,6 +136,9 @@ def hacer_bucle(origen, salida, vid, dur):
     return {'id': nuevo, 'name': f'{vid} (bucle {int(dur)} s)', 'mpd': f'videos/{nuevo}/manifest.mpd'}
 
 
+# --------------------------------------------------------------------------
+# Programa principal
+# --------------------------------------------------------------------------
 if __name__ == '__main__':
     origen, salida, dur = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), float(sys.argv[3])
     entradas_json = []
