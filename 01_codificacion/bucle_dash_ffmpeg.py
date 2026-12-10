@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Crea versiones en bucle de videos DASH cortos con ffmpeg"""
+"""
+Genera versiones en bucle de videos DASH cortos hasta una duración objetivo,
+conservando la escalera de calidades y el bitrate declarado en el MPD original.
+
+Uso: python bucle_dash_ffmpeg.py <origen> <salida> <duracion_s> <video1> [video2 ...]
+"""
 import sys, re, math, json, shutil, subprocess, tempfile, xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -7,6 +12,7 @@ NS = 'urn:mpeg:dash:schema:mpd:2011'; N = {'m': NS}
 
 
 def plantilla(p, rep, num=None, t=None):
+    """Sustituye los identificadores de una plantilla DASH ($RepresentationID$, $Number$, $Time$...)."""
     p = p.replace('$RepresentationID$', rep.get('id')).replace('$Bandwidth$', rep.get('bandwidth', ''))
     if num is not None:
         p = re.sub(r'\$Number(%0\d+d)?\$', lambda m: (m.group(1) % num) if m.group(1) else str(num), p)
@@ -16,6 +22,7 @@ def plantilla(p, rep, num=None, t=None):
 
 
 def segmentos(tpl, rep):
+    """Devuelve los nombres de los segmentos de una representación y la duración de segmento en s."""
     num = int(tpl.get('startNumber', 1)); t = 0; lista = []; dur0 = None
     for s in tpl.find('m:SegmentTimeline', N).findall('m:S', N):
         if s.get('t') is not None:
@@ -27,11 +34,13 @@ def segmentos(tpl, rep):
 
 
 def hacer_bucle(origen, salida, vid, dur):
+    """Repite cada calidad del video hasta la duración pedida y la reempaqueta en un nuevo MPD.
+    Devuelve la entrada correspondiente para videos.json."""
     src = origen / vid
     raiz = ET.parse(src / 'manifest.mpd').getroot()
     m = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?', raiz.get('mediaPresentationDuration', ''))
     dur_orig = sum(float(x or 0) * k for x, k in zip(m.groups(), (3600, 60, 1)))
-    vueltas = max(1, math.ceil(dur / dur_orig - 0.01))     
+    vueltas = max(1, math.ceil(dur / dur_orig - 0.01))
     nuevo = f'{vid}_{int(dur)}s'
     dst = salida / nuevo
     shutil.rmtree(dst, ignore_errors=True); dst.mkdir(parents=True)
@@ -53,24 +62,24 @@ def hacer_bucle(origen, salida, vid, dur):
                     o.write((src / f).read_bytes())
             bucle = tmp / f'bucle{i}.mp4'
             corte = []
-            if vueltas * dur_orig > dur + 0.5:         
+            if vueltas * dur_orig > dur + 0.5:
                 r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
                                     'stream=r_frame_rate', '-of', 'csv=p=0', str(unido)],
                                    capture_output=True, text=True, check=True).stdout.strip().split('\n')[0]
                 num, den = (r.split('/') + ['1'])[:2]
-                corte = ['-frames:v', str(round(dur * float(num) / float(den)))]   
+                corte = ['-frames:v', str(round(dur * float(num) / float(den)))]
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-stream_loop', str(vueltas - 1), '-i', str(unido),
                             *corte, '-map', '0:v:0', '-c', 'copy', str(bucle)], check=True)
             entradas.append(bucle)
 
-        # Empaqueta cada calidad por separado
+        # Cada calidad se empaqueta por separado y luego se unen en un solo MPD
         bloques = []; durs = []; maxseg = []
         for i, e in enumerate(entradas):
             mpd_i = dst / f'_rep{i}.mpd'
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(Path(e).resolve()), '-map', '0:v:0', '-c', 'copy',
                             '-f', 'dash', '-seg_duration', f'{segdur:g}', '-use_template', '1', '-use_timeline', '1',
                             '-init_seg_name', f'init-{i}.m4s', '-media_seg_name', f'chunk-{i}-$Number%05d$.m4s',
-                            mpd_i.name], check=True, cwd=dst)   
+                            mpd_i.name], check=True, cwd=dst)
             t = mpd_i.read_text(encoding='utf-8')
             if i == 0:
                 base = t
@@ -94,7 +103,7 @@ def hacer_bucle(origen, salida, vid, dur):
     txt = re.sub(r'(<AdaptationSet\b[^>]*?) (?:maxWidth|maxHeight|par)="[^"]*"', r'\1', txt)
     txt = txt.replace(' bitstreamSwitching="true"', '')
 
-    # Conserva el bitrate
+    # Se restituye el bandwidth original de cada calidad
     def fijar(m):
         bw = reps[int(m.group(1))][0].get('bandwidth'); tag = m.group(0)
         if 'bandwidth=' in tag:
