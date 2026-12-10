@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+# videos, resultados y modelos pesados (no se suben)
+videos/
+experimentos*/
+resultados*/
+*.m4s
+*.mp4
+*.y4m
+*.pcapng
+*.pth
