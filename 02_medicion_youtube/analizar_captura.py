@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
 """Calcula el bitrate de una plataforma de streaming a partir de capturas de Wireshark.
-
-Uso:
-    python analizar_captura.py captura1.csv captura2.csv ... [--ip 192.168.1.20] [--ignorar-inicio 30]
-
-Cada CSV se exporta desde Wireshark con:
-    Archivo > Exportar disecciones de paquetes > Como CSV...
-(columnas por defecto: No., Time, Source, Destination, Protocol, Length, Info)
-
 Para cada captura calcula, segundo a segundo, los bits que recibe el equipo:
   - Consumo medio:     bits totales / duración de la reproducción.
                        Es el bitrate que la plataforma consume de media.
@@ -52,7 +44,6 @@ def analizar(ruta, ip, ignorar_inicio, umbral_activo, carpeta_graf):
         recibido[dst] += ln
     cliente = ip or max(recibido, key=recibido.get)
 
-    # Servidores que envían al cliente; se descartan los que aportan < 2 % (DNS, telemetría...)
     por_origen = defaultdict(int)
     for _, src, dst, ln in datos:
         if dst == cliente:
