@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Comparar cada video original con su versión en bucle.
-Por cada calidad mostrar: resolución, bitrate declarado, bitrate,
-duración de segmento, n.º de segmentos y duración; y con ffprobe
-comprobar que el video en bucle se decodifica de principio a fin sin saltos de tiempo.
+"""Compara cada video original con su versión en bucle.
+
+Uso (cmd):
+    python verificar_bucles.py <carpeta_originales> <carpeta_bucles> akiyo FourPeople ...
+
+Por cada calidad muestra: resolución, bitrate declarado, bitrate real (medido con el
+tamaño de los archivos), duración de segmento, n.º de segmentos y duración; y con ffprobe
+comprueba que el video en bucle se decodifica de principio a fin sin saltos de tiempo.
 """
 import sys, re, subprocess, tempfile, xml.etree.ElementTree as ET
 from pathlib import Path
