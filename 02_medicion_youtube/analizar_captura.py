@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""Calcula el bitrate de una plataforma de streaming a partir de capturas de Wireshark.
-Para cada captura calcula, segundo a segundo, los bits que recibe el equipo:
-  - Consumo medio:     bits totales / duración de la reproducción.
-                       Es el bitrate que la plataforma consume de media.
-  - Throughput activo: media de los segundos en que realmente se descargaba
-                       (las plataformas descargan a ráfagas). Se aproxima al
-                       ancho de banda disponible en la conexión.
+"""
+Calcula el consumo medio y el throughput activo de una plataforma de streaming
+a partir de capturas de Wireshark exportadas en CSV.
 """
 import argparse
 import csv
@@ -20,6 +16,7 @@ import matplotlib.pyplot as plt
 
 
 def leer(ruta):
+    """Lee un CSV de Wireshark y devuelve (tiempo, origen, destino, bytes) por paquete."""
     with open(ruta, newline="", encoding="utf-8-sig", errors="replace") as f:
         filas = list(csv.DictReader(f))
     if not filas:
@@ -38,6 +35,8 @@ def leer(ruta):
 
 
 def analizar(ruta, ip, ignorar_inicio, umbral_activo, carpeta_graf):
+    """Obtiene el tráfico por segundo hacia el cliente, calcula sus indicadores
+    y guarda la gráfica de la captura."""
     datos = leer(ruta)
     recibido = defaultdict(int)
     for _, _, dst, ln in datos:
@@ -59,8 +58,9 @@ def analizar(ruta, ip, ignorar_inicio, umbral_activo, carpeta_graf):
     if not por_seg:
         sys.exit(f"{ruta}: no hay tráfico hacia {cliente}")
 
+    # Serie en Mbps por segundo, incluyendo los segundos sin tráfico
     ini, fin = min(por_seg) + ignorar_inicio, max(por_seg)
-    serie = np.array([por_seg.get(s, 0) for s in range(ini, fin + 1)]) / 1e6  # Mbps por segundo
+    serie = np.array([por_seg.get(s, 0) for s in range(ini, fin + 1)]) / 1e6
     if serie.size == 0:
         sys.exit(f"{ruta}: la captura es más corta que --ignorar-inicio")
     activos = serie[serie >= umbral_activo * serie.max()]
@@ -86,6 +86,7 @@ def analizar(ruta, ip, ignorar_inicio, umbral_activo, carpeta_graf):
 
 
 def main():
+    """Procesa las capturas indicadas y guarda el resumen en resultados_captura/."""
     ap = argparse.ArgumentParser(description="Bitrate medio de una plataforma de streaming desde capturas de Wireshark")
     ap.add_argument("capturas", nargs="+", help="CSV exportados desde Wireshark")
     ap.add_argument("--ip", default=None, help="IP del equipo que reproduce (si no, la que más bytes recibe)")
