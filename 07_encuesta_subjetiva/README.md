@@ -20,7 +20,7 @@ y no se incluyen en este repositorio. La relación entre cada clip y su algoritm
 - Videos etiquetados A–E en orden aleatorio para cada participante.
 - Los videos se descargan completos antes de reproducirse, por lo que la conexión del
   participante no añade interrupciones; la parte 2 se descarga mientras se califica la parte 1.
-- No se puede continuar sin calificar los 5 videos y sin observarlos al menos una duración completa.
+- No se puede continuar sin calificar los 5 videos y sin observarlos al menos 30 s.
 - Se registran el perfil, la pantalla y el navegador, el orden mostrado, las calificaciones,
   los cambios de calificación, las ampliaciones y el tiempo por parte.
 

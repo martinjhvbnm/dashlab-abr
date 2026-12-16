@@ -5,15 +5,16 @@ evaluacion_objetiva.py
 
 Calcula el MOS con ITU-T P.1203 (modo 0) y las métricas complementarias (bitrate,
 interrupciones, cambios de calidad y retardo inicial) de los JSON exportados por DASHLab,
-y genera las tablas y gráficas por traza, video y algoritmo.
+y genera las tablas y figuras por traza, video, tipo de contenido y algoritmo.
 
 Uso
 ---
-    python evaluacion_objetiva.py experimentos -o resultados
-    python evaluacion_objetiva.py experimentos_contenido -o resultados_contenido --videos <carpeta_mpd>
+    python evaluacion_objetiva.py experimentos -o resultados --videos <carpeta_mpd>
+    python evaluacion_objetiva.py --desde-csv resultados/metricas_por_experimento.csv
 
 Las pruebas que no llegaron al final se marcan como incompletas y se excluyen de las
 medias (--incluir-incompletas para incluirlas). La escalera de calidades se toma del MPD.
+Con --desde-csv solo se rehacen las tablas y las figuras, sin recalcular el MOS.
 """
 import argparse
 import json
@@ -37,11 +38,23 @@ try:
 except ImportError:  # permite revisar el resto del análisis sin el paquete
     P1203Standalone = None
 
-ORDEN_BASE = ["BOLA", "Throughput", "Pensieve", "Comyco"]
-COLORES = {"BOLA": "#6c4cf5", "Throughput": "#1f8fd6", "Pensieve": "#d6479a", "Comyco": "#12a67c"}
+ORDEN_BASE = ["BOLA", "Throughput", "Pensieve", "Comyco", "Sin ABR"]
+COLORES = {"BOLA": "#1f5fa8", "Throughput": "#5aa0d8", "Pensieve": "#2e8b57", "Comyco": "#e08a1e",
+           "Sin ABR": "#9e9e9e"}
 # Tipo de contenido de cada video (para el resumen por tipo)
 TIPOS = {"noticiass_60s": "En vivo", "deportes_60s": "En vivo", "sports_60s": "En vivo",
-         "ducks_60s": "Almacenado", "animation_3dbf_40s_60s": "Almacenado", "sintel": "Almacenado"}
+         "ducks_60s": "Almacenado", "animation_3dbf_40s_60s": "Almacenado", "entrevista_60s": "Almacenado",
+         "sintel": "Almacenado"}
+# Nombre de cada video en tablas y figuras
+NOMBRES = {"ducks_60s": "Documental", "animation_3dbf_40s_60s": "Animación", "entrevista_60s": "Entrevista",
+           "noticiass_60s": "Noticias", "deportes_60s": "Deportes", "sintel": "Sintel"}
+# Etiqueta del eje x de las figuras
+ETIQUETAS = {"ducks_60s": "Documental\n(patos)\nalmacenado", "animation_3dbf_40s_60s": "Animación\n(3D)\nalmacenado",
+             "entrevista_60s": "Entrevista\n(conversación)\nalmacenado", "noticiass_60s": "Noticias\n(noticiero)\nen vivo",
+             "deportes_60s": "Deportes\n(fútbol)\nen vivo", "sintel": "Sintel\n(animación)\nalmacenado"}
+TRAZAS = {"traza_alta": "alta", "traza_media": "media", "traza_baja": "baja"}
+CM = 1 / 2.54
+ANCHO_CM = 15.5  # ancho de texto de la tesis
 RE_CAMBIO = re.compile(r"Calidad\s+(\d+)\s*→\s*(\d+)")
 
 
@@ -262,7 +275,7 @@ def analizar(d, a, ctx):
     dur_vista = fin[-1]["video_time_s"] if fin else max(s["video_time_s"] for s in sm)
     t_fin = max([e["t_s"] for e in ev] + [s["t_s"] for s in sm])
 
-    # Segmentos realmente reproducidos (sólo hasta donde llegó el video)
+    # Segmentos reproducidos (solo hasta donde llegó el video)
     q_en = calidad_reproducida(ev, sm)
     segs, qs = [], []
     for ini, du in limites_segmentos(info, dur_vista):
@@ -316,18 +329,19 @@ def analizar(d, a, ctx):
 # --------------------------------------------------------------------------
 def estilo():
     """Aplica el estilo común de las gráficas."""
-    sns.set_theme(style="whitegrid", context="notebook", font_scale=1.0)
-    plt.rcParams.update({"font.family": "sans-serif", "axes.spines.top": False, "axes.spines.right": False,
-                         "axes.titleweight": "bold", "axes.titlesize": 12.5, "figure.facecolor": "white"})
+    sns.set_theme(style="whitegrid", rc={
+        "font.family": "sans-serif", "font.sans-serif": ["Arial", "Liberation Sans", "DejaVu Sans"],
+        "font.size": 10, "axes.labelsize": 10, "xtick.labelsize": 10, "ytick.labelsize": 10,
+        "legend.fontsize": 10, "axes.edgecolor": "#333333", "axes.linewidth": 0.8,
+        "grid.color": "#dddddd", "figure.facecolor": "white"})
 
 
 def guardar(fig, carpeta, nombre):
-    """Guarda una figura en PNG y PDF."""
+    """Guarda una figura en PNG a 300 dpi."""
     carpeta.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
-    fig.savefig(carpeta / f"{nombre}.png", dpi=300, bbox_inches="tight")
-    fig.savefig(carpeta / f"{nombre}.pdf", bbox_inches="tight")
+    fig.savefig(carpeta / f"{nombre}.png", dpi=300, facecolor="white")
     plt.close(fig)
+    print(f"  figura: {carpeta / nombre}.png")
 
 
 def orden_y_paleta(df):
@@ -339,81 +353,175 @@ def orden_y_paleta(df):
     return orden, pal
 
 
-def fig_panel(df, carpeta, titulo_traza):
-    """Panel de MOS, bitrate, interrupciones y cambios por algoritmo para una traza."""
+def orden_videos(df):
+    """Ordena los videos: primero los almacenados y luego los en vivo."""
+    pos = {v: i for i, v in enumerate(NOMBRES)}
+    return sorted(df["video"].unique(), key=lambda v: (TIPOS.get(v) != "Almacenado", pos.get(v, 99), v))
+
+
+def _literal(ax, txt, dy):
+    """Escribe el literal a), b), c) debajo de una gráfica."""
+    ax.text(0.5, dy, txt, transform=ax.transAxes, ha="center", va="top", fontsize=10)
+
+
+def _coma(ax, dec):
+    """Usa coma decimal en el eje y."""
+    from matplotlib.ticker import FuncFormatter
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, p: f"{v:.{dec}f}".replace(".", ",")))
+
+
+def _leyenda(fig, orden, pal):
+    """Leyenda común de los algoritmos en la parte superior."""
+    h = [plt.Rectangle((0, 0), 1, 1, color=pal[a]) for a in orden]
+    fig.legend(h, orden, loc="upper center", ncol=len(orden), frameon=False, bbox_to_anchor=(0.5, 1.0),
+               handlelength=1.2, columnspacing=1.2)
+
+
+def _ic95(x):
+    """Intervalo de confianza del 95 % con t de Student."""
+    from scipy import stats
+    x = np.asarray(x, dtype=float); n = len(x); m = x.mean()
+    if n < 2:
+        return m, m
+    h = stats.t.ppf(0.975, n - 1) * x.std(ddof=1) / np.sqrt(n)
+    return m - h, m + h
+
+
+def _barras(ax, df, col, videos, orden, pal):
+    """Barras por video y algoritmo (media e IC 95 %) con el valor medio encima."""
+    d = df.assign(video=pd.Categorical(df["video"], videos))
+    sns.barplot(data=d, x="video", y=col, order=videos, hue="algoritmo", hue_order=orden, palette=pal,
+                errorbar=_ic95, err_kws={"linewidth": 0.9}, capsize=0.1, saturation=1, ax=ax, legend=False)
+    ax.set_xlabel("")
+    fmt = {"mos_final": lambda m: f"{m:.2f}", "bitrate_prom_kbps": lambda m: f"{m:.0f}",
+           "tiempo_interrupciones_s": lambda m: f"{m:.1f}"}.get(col, lambda m: f"{m:.2f}")
+    g = d.groupby(["algoritmo", "video"], observed=True)[col].agg(["mean", "std", "count"])
+    presentes = [o for o in orden if o in set(d["algoritmo"])]
+    tope = 0.0
+    for alg, cont in zip(presentes, ax.containers):
+        for v, barra in zip(videos, cont):
+            if (alg, v) not in g.index:
+                continue
+            m, sd, n = g.loc[(alg, v)]
+            ic = _ic95(d.loc[(d["algoritmo"] == alg) & (d["video"] == v), col])[1] - m
+            tope = max(tope, m + ic)
+            ax.annotate(fmt(m).replace(".", ","), (barra.get_x() + barra.get_width() / 2, m + ic),
+                        xytext=(0, 2), textcoords="offset points", rotation=90, ha="center", va="bottom",
+                        fontsize=6.5, color="#222222")
+    alm = [v for v in videos if TIPOS.get(v) == "Almacenado"]
+    if 0 < len(alm) < len(videos):  # separa almacenados de en vivo
+        ax.axvline(len(alm) - 0.5, color="#666666", lw=0.8, ls="--")
+    return tope
+
+
+def _ejes(ax, col, ymax_bitrate, tope=0.0):
+    """Límites y marcas del eje y según la métrica."""
+    if col == "mos_final":
+        ax.set_ylim(1, 5.7); ax.set_yticks([1, 2, 3, 4, 5]); _coma(ax, 1)
+    elif col == "tiempo_interrupciones_s":
+        from matplotlib.ticker import MaxNLocator
+        ax.set_ylim(0, max(1.0, tope) * 1.3)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 2.5, 5, 10]))
+        _coma(ax, 1 if tope < 2 else 0)
+    else:
+        from matplotlib.ticker import MultipleLocator
+        ax.set_ylim(0, ymax_bitrate * 1.12); ax.set_yticks(np.arange(0, ymax_bitrate + 1, 1000)); _coma(ax, 0)
+
+
+def _etiquetas_x(ax, videos, mostrar):
+    """Nombres de los videos en el eje x."""
+    ax.set_xticks(range(len(videos)))
+    ax.set_xticklabels([ETIQUETAS.get(v, f"{NOMBRES.get(v, v)}\n{TIPOS.get(v, '').lower()}") for v in videos],
+                       linespacing=1.1)
+    ax.tick_params(axis="x", labelbottom=mostrar)
+
+
+def fig_traza(df, carpeta, traza, ymax_bitrate):
+    """Figura de una traza: a) MOS, b) bitrate medio y c) tiempo en interrupciones."""
     orden, pal = orden_y_paleta(df)
-    n = df["algoritmo"].value_counts()
-    etiquetas = [f"{o}\n(n={n.get(o, 0)})" for o in orden]
-    cols = [("mos_final", "MOS estimado (ITU-T P.1203)", (1, 5)),
-            ("bitrate_prom_kbps", "Bitrate promedio (kbps)", None),
-            ("tiempo_interrupciones_s", "Tiempo en interrupciones (s)", None),
-            ("n_cambios_calidad", "Cambios de calidad (n.º)", None)]
-    fig, axs = plt.subplots(2, 2, figsize=(12, 8.5))
-    for ax, (col, titulo, lim) in zip(axs.ravel(), cols):
-        if df[col].notna().any():
-            sns.barplot(data=df, x="algoritmo", y=col, order=orden, hue="algoritmo", palette=pal,
-                        errorbar="sd", capsize=0.12, saturation=0.9, ax=ax, legend=False)
-            sns.stripplot(data=df, x="algoritmo", y=col, order=orden, color="#1d1d2b",
-                          size=3.6, alpha=0.5, jitter=0.18, ax=ax)
-        else:
-            ax.text(0.5, 0.5, "Sin datos", ha="center", va="center", transform=ax.transAxes)
-        ax.set_title(titulo, loc="left")
-        ax.set_xlabel("")
-        ax.set_ylabel("")
-        ax.set_xticks(range(len(orden)))
-        ax.set_xticklabels(etiquetas)
-        if lim:
-            ax.set_ylim(*lim)
-        else:
-            ax.set_ylim(bottom=0)
-    fig.suptitle(f"Evaluación objetiva por algoritmo ABR — {titulo_traza}\n"
-                 f"(media ± desviación estándar; puntos = experimentos)",
-                 x=0.01, ha="left", fontsize=13, fontweight="bold")
-    guardar(fig, carpeta, "fig1_panel_metricas")
+    videos = orden_videos(df)
+    paneles = [("mos_final", "MOS"), ("bitrate_prom_kbps", "Bitrate medio (kbps)"),
+               ("tiempo_interrupciones_s", "Tiempo en\ninterrupciones (s)")]
+    fig, axs = plt.subplots(3, 1, figsize=(ANCHO_CM * CM, 21.5 * CM))
+    for k, (ax, (col, lab)) in enumerate(zip(axs, paneles)):
+        tope = _barras(ax, df, col, videos, orden, pal)
+        ax.set_ylabel(lab)
+        _ejes(ax, col, ymax_bitrate, tope)
+        _etiquetas_x(ax, videos, True)
+        _literal(ax, "abc"[k] + ")", -0.40)
+    _leyenda(fig, orden, pal)
+    fig.tight_layout(rect=(0, 0, 1, 0.975), h_pad=0.8)
+    guardar(fig, carpeta, f"fig_{traza}")
 
 
-def fig_compromiso(df, carpeta, titulo_traza):
-    """Gráfica de compromiso entre bitrate e interrupciones por algoritmo."""
+def fig_metrica_trazas(df, carpeta, col, etiqueta, nombre, ymax_bitrate):
+    """Una métrica en las tres trazas en una sola figura."""
     orden, pal = orden_y_paleta(df)
-    fig, ax = plt.subplots(figsize=(8, 5.8))
-    sns.scatterplot(data=df, x="bitrate_prom_kbps", y="tiempo_interrupciones_s", hue="algoritmo",
-                    style="algoritmo", hue_order=orden, style_order=orden, palette=pal, s=75,
-                    alpha=0.75, edgecolor="white", ax=ax)
-    medias = df.groupby("algoritmo")[["bitrate_prom_kbps", "tiempo_interrupciones_s"]].mean()
-    for alg, fila in medias.iterrows():
-        ax.scatter(fila.iloc[0], fila.iloc[1], s=260, marker="X", color=pal[alg],
-                   edgecolor="black", linewidth=1.2, zorder=5)
-    ax.set_xlabel("Bitrate promedio (kbps)  → mayor calidad")
-    ax.set_ylabel("Tiempo en interrupciones (s)  → peor fluidez")
-    ax.set_ylim(bottom=0)
-    ax.set_title(f"Compromiso calidad–fluidez — {titulo_traza}\n(X = media; mejor: abajo a la derecha)",
-                 loc="left", fontsize=11.5)
-    ax.legend(title="", frameon=False)
-    guardar(fig, carpeta, "fig2_compromiso_calidad_fluidez")
+    videos = orden_videos(df)
+    trazas = [t for t in TRAZAS if t in set(df["traza"])] + sorted(set(df["traza"]) - set(TRAZAS))
+    fig, axs = plt.subplots(len(trazas), 1, figsize=(ANCHO_CM * CM, 7.2 * len(trazas) * CM), squeeze=False)
+    for k, (ax, tr) in enumerate(zip(axs[:, 0], trazas)):
+        tope = _barras(ax, df[df["traza"] == tr], col, videos, orden, pal)
+        ax.set_ylabel(f"{etiqueta}\ntraza {TRAZAS.get(tr, tr)}")
+        _ejes(ax, col, ymax_bitrate, tope)
+        _etiquetas_x(ax, videos, True)
+        _literal(ax, "abcdef"[k] + ")", -0.40)
+    _leyenda(fig, orden, pal)
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.55 / (7.2 * len(trazas))), h_pad=1.0)
+    guardar(fig, carpeta, nombre)
 
 
-def fig_videos(df, carpeta, traza):
-    """Compara los videos en una traza: MOS, bitrate e interrupciones por video y algoritmo (IC 95 %)."""
-    orden, pal = orden_y_paleta(df)
-    videos = sorted(df["video"].unique(), key=lambda v: (TIPOS.get(v, "~"), v))
-    etiquetas = [f"{v}\n({TIPOS[v]})" if TIPOS.get(v) else v for v in videos]
-    cols = [("mos_final", "MOS estimado (ITU-T P.1203)", (1, 5)),
-            ("bitrate_prom_kbps", "Bitrate promedio (kbps)", None),
-            ("tiempo_interrupciones_s", "Tiempo en interrupciones (s)", None)]
-    fig, axs = plt.subplots(3, 1, figsize=(12, 13))
-    for ax, (col, titulo, lim) in zip(axs, cols):
-        sns.barplot(data=df, x="video", y=col, order=videos, hue="algoritmo", hue_order=orden,
-                    palette=pal, errorbar=("ci", 95), capsize=0.05, saturation=0.9, ax=ax)
-        ax.set_title(titulo, loc="left")
-        ax.set_xlabel(""); ax.set_ylabel("")
-        ax.set_xticks(range(len(videos))); ax.set_xticklabels(etiquetas)
-        ax.set_ylim(*lim) if lim else ax.set_ylim(bottom=0)
-        manejadores, nombres = ax.get_legend_handles_labels()
-        ax.get_legend().remove()
-    fig.legend(manejadores, nombres, loc="upper right", ncol=len(orden), frameon=False, fontsize=10)
-    fig.suptitle(f"Comparación entre videos — {traza}\n(media ± intervalo de confianza al 95 %)",
-                 x=0.01, ha="left", fontsize=13, fontweight="bold")
-    guardar(fig, carpeta, f"fig3_comparacion_videos_{traza}")
+def fig_tipo_contenido(df, carpeta):
+    """MOS por tipo de contenido: a) almacenado y b) en vivo, en las tres trazas."""
+    d = df.assign(tipo=df["video"].map(TIPOS))
+    d = d[d["tipo"].isin(["Almacenado", "En vivo"])]
+    if d["tipo"].nunique() < 2:
+        return
+    orden, pal = orden_y_paleta(d)
+    trazas = [t for t in TRAZAS if t in set(d["traza"])]
+    etiquetas = [f"Traza {TRAZAS[t]}" for t in trazas]
+    fig, axs = plt.subplots(2, 1, figsize=(ANCHO_CM * CM, 15 * CM))
+    for k, (ax, tipo) in enumerate(zip(axs, ["Almacenado", "En vivo"])):
+        s = d[d["tipo"] == tipo].assign(traza=lambda x: pd.Categorical(x["traza"], trazas))
+        sns.barplot(data=s, x="traza", y="mos_final", order=trazas, hue="algoritmo", hue_order=orden,
+                    palette=pal, errorbar=_ic95, err_kws={"linewidth": 0.9}, capsize=0.1, saturation=1,
+                    ax=ax, legend=False)
+        g = s.groupby(["algoritmo", "traza"], observed=True)["mos_final"]
+        for alg, cont in zip([o for o in orden if o in set(s["algoritmo"])], ax.containers):
+            for tr, barra in zip(trazas, cont):
+                x = s.loc[(s["algoritmo"] == alg) & (s["traza"] == tr), "mos_final"]
+                if x.empty:
+                    continue
+                m = x.mean(); tope = _ic95(x)[1]
+                ax.annotate(f"{m:.2f}".replace(".", ","), (barra.get_x() + barra.get_width() / 2, tope),
+                            xytext=(0, 2), textcoords="offset points", rotation=90, ha="center", va="bottom",
+                            fontsize=7, color="#222222")
+        vids = [NOMBRES.get(v, v).lower() for v in orden_videos(s)]
+        lista = vids[0] if len(vids) == 1 else ", ".join(vids[:-1]) + " y " + vids[-1]
+        ax.set_title(f"Contenido {tipo.lower()}: promedio de {lista} ({s['video'].nunique()} videos)",
+                     fontsize=10, pad=6, loc="left")
+        ax.set_xlabel(""); ax.set_ylabel("MOS promedio")
+        ax.set_ylim(1, 5.7); ax.set_yticks([1, 2, 3, 4, 5]); _coma(ax, 1)
+        ax.set_xticks(range(len(trazas))); ax.set_xticklabels(etiquetas)
+        _literal(ax, "ab"[k] + ")", -0.16)
+    _leyenda(fig, orden, pal)
+    fig.tight_layout(rect=(0, 0, 1, 0.955), h_pad=1.6)
+    guardar(fig, carpeta, "fig_tipo_contenido")
+
+
+def figuras(df, carpeta):
+    """Genera todas las figuras en la carpeta indicada."""
+    estilo()
+    medias = df.groupby(["traza", "video", "algoritmo"])["bitrate_prom_kbps"].mean()
+    ymax = float(np.ceil(medias.max() * 1.25 / 1000) * 1000)
+    for traza, sub in df.groupby("traza"):
+        fig_traza(sub, carpeta, traza, ymax)
+    if df["traza"].nunique() > 1:
+        fig_metrica_trazas(df, carpeta, "mos_final", "MOS", "fig_mos_tres_trazas", ymax)
+        fig_metrica_trazas(df, carpeta, "bitrate_prom_kbps", "Bitrate (kbps)", "fig_bitrate_tres_trazas", ymax)
+        fig_metrica_trazas(df, carpeta, "tiempo_interrupciones_s", "Interrup. (s)",
+                           "fig_interrupciones_tres_trazas", ymax)
+        fig_tipo_contenido(df, carpeta)
 
 
 # --------------------------------------------------------------------------
@@ -434,7 +542,16 @@ def main():
     ap.add_argument("--sep", default=",")
     ap.add_argument("--solo-videos", nargs="+", default=None,
                     help="Analizar sólo estos video_id (p. ej. los 4 de la campaña de contenidos)")
+    ap.add_argument("--desde-csv", default=None,
+                    help="Rehace solo tablas y figuras desde un metricas_por_experimento.csv")
     a = ap.parse_args()
+
+    if a.desde_csv:
+        todo = pd.read_csv(a.desde_csv, sep=a.sep, encoding="utf-8-sig")
+        todo["tipo"] = todo["video"].map(TIPOS).fillna(todo.get("tipo", "")).fillna("")
+        salida = Path(a.salida).resolve() if a.salida else Path(a.desde_csv).resolve().parent
+        resumir_y_graficar(todo, salida, a)
+        return
 
     if P1203Standalone is None:
         print("AVISO: no está instalado itu_p1203 (pip install itu-p1203); el MOS saldrá vacío.\n")
@@ -476,8 +593,13 @@ def main():
 
     todo = pd.DataFrame(filas)
     todo.to_csv(salida / "metricas_por_experimento.csv", index=False, sep=a.sep, encoding="utf-8-sig")
+    resumir_y_graficar(todo, salida, a)
 
-    df = todo if a.incluir_incompletas else todo[todo["completo"]]
+
+def resumir_y_graficar(todo, salida, a):
+    """Guarda las tablas de resumen y genera las figuras."""
+    salida.mkdir(parents=True, exist_ok=True)
+    df = todo if a.incluir_incompletas else todo[todo["completo"].astype(str).str.lower() == "true"]
     excluidas = len(todo) - len(df)
     if excluidas:
         print(f"\n{excluidas} prueba(s) incompleta(s) excluida(s) de medias y gráficas "
@@ -502,25 +624,32 @@ def main():
         if (df["tipo"] != "").any():
             resumir(["tipo", "traza", "algoritmo"], "resumen_por_tipo_traza_y_algoritmo.csv")
 
-    estilo()
-    grupos = df.groupby(["video", "traza"]) if varios else df.groupby(["traza"])
-    for clave, sub in grupos:
-        video, traza = (clave if varios else ("", clave[0] if isinstance(clave, tuple) else clave))
-        carpeta = salida / "figuras" / video / traza if varios else salida / "figuras" / traza
-        titulo = f"{video} — {traza}" if varios else f"traza {traza}"
-        fig_panel(sub, carpeta, titulo)
-        fig_compromiso(sub, carpeta, titulo)
-        orden, _ = orden_y_paleta(sub)
-        tabla = (sub.groupby("algoritmo")[["mos_final", "bitrate_prom_kbps", "tiempo_interrupciones_s",
-                                           "n_interrupciones", "n_cambios_calidad"]]
-                 .mean().round(2).reindex(orden))
-        tabla.insert(0, "n", sub.groupby("algoritmo").size().reindex(orden))
-        print(f"\n=== {titulo} (media) ===")
-        print(tabla.to_string())
-    if varios:
-        for traza, sub in df.groupby("traza"):
-            fig_videos(sub, salida / "figuras" / "comparacion_videos", traza)
+    # MOS media ± IC 95 % por traza, video y algoritmo
+    orden, _ = orden_y_paleta(df)
+    g = df.groupby(["traza", "video", "algoritmo"])["mos_final"]
+    t = g.agg(["mean", "std", "count"]).reset_index()
+    from scipy import stats as _st
+    t["ic95"] = t.apply(lambda r: _st.t.ppf(0.975, r["count"] - 1) * r["std"] / np.sqrt(r["count"])
+                        if r["count"] > 1 else 0.0, axis=1)
+    t["texto"] = t.apply(lambda r: f"{r['mean']:.2f} ± {r['ic95']:.2f}".replace(".", ","), axis=1)
+    tabla = t.pivot_table(index=["traza", "video"], columns="algoritmo", values="texto", aggfunc="first")
+    tabla = tabla[[o for o in orden if o in tabla.columns]].reset_index()
+    tabla["tipo"] = tabla["video"].map(TIPOS).fillna("")
+    pos_v = {v: i for i, v in enumerate(orden_videos(df))}
+    pos_t = {t: i for i, t in enumerate(TRAZAS)}
+    tabla = tabla.sort_values(["traza", "video"], key=lambda c: c.map(pos_t if c.name == "traza" else pos_v).fillna(99))
+    tabla = tabla[["traza", "video", "tipo"] + [o for o in orden if o in tabla.columns]]
+    tabla["video"] = tabla["video"].map(lambda v: NOMBRES.get(v, v))
+    tabla.to_csv(salida / "tabla_mos_ic95_tesis.csv", index=False, sep=a.sep, encoding="utf-8-sig")
 
+    for traza, sub in df.groupby("traza"):
+        medias = (sub.groupby(["video", "algoritmo"])[["mos_final", "bitrate_prom_kbps", "tiempo_interrupciones_s",
+                                                      "n_interrupciones", "n_cambios_calidad"]].mean().round(2))
+        print(f"\n=== {traza} (media) ===")
+        print(medias.to_string())
+
+    print("\nFiguras:")
+    figuras(df, salida / "figuras")
     print(f"\nListo. Resultados en: {salida}")
 
 

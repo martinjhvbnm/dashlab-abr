@@ -6,7 +6,7 @@
  */
 window.ENCUESTA = {
   endpoint: "",
-  minSegundos: 60,          // tiempo mínimo de observación antes de poder continuar
+  minSegundos: 30,          // tiempo mínimo de observación antes de poder continuar
   experimentos: [
     { id: "almacenado", titulo: "Parte 1 de 2",
       clips: ["v01", "v02", "v03", "v04", "v05"] },

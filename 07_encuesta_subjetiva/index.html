@@ -42,7 +42,7 @@ ul.look{margin:6px 0 12px;padding-left:20px}
 </style>
 <section class="screen on" id="s-inicio"><div class="wrap">
   <h1>Encuesta de calidad de video</h1>
-  <p>Trabajo de titulación de Ingeniería en Telecomunicaciones. Le mostraremos videos reproducidos por <strong>streaming</strong> bajo una conexión de internet limitada y le pediremos que califique la <strong>calidad que percibe</strong> en cada uno.</p>
+  <p>Trabajo de titulación de Ingeniería en Telecomunicaciones. Mostraremos videos reproducidos por <strong>streaming</strong> y pediremos que califique la <strong>calidad que percibe</strong> en cada uno.</p>
   <div class="card">
     <h2>Cómo funciona</h2>
     <p>Son <strong>dos partes</strong>. En cada una verá <strong>cinco videos a la vez</strong>, que se repiten en bucle. Califique cada video con <strong>1 a 5 estrellas</strong>:</p>
@@ -51,7 +51,8 @@ ul.look{margin:6px 0 12px;padding-left:20px}
     </div>
     <p>Fíjese en la experiencia completa, como si lo estuviera viendo en casa:</p>
     <ul class="look"><li>qué tan nítida se ve la imagen,</li><li>si el video se congela o se detiene,</li><li>si la calidad cambia de golpe mientras se reproduce.</li></ul>
-    <p class="note">No hay respuestas correctas ni incorrectas. Duración aproximada: 8 minutos. Use una computadora o laptop, con el navegador en pantalla completa.</p>
+    <p><strong>Recomendación:</strong> en la primera pasada observe los cinco videos en conjunto. Luego, mientras se repiten, fíjese en la calidad de cada video por separado, tantas veces como necesite, hasta decidir su calificación.</p>
+    <p class="note">No hay respuestas correctas ni incorrectas. Duración aproximada: 5 minutos. Use una computadora o laptop, con el navegador en pantalla completa.</p>
   </div>
   <div class="card">
     <h2>Consentimiento</h2>
@@ -131,7 +132,7 @@ select,input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:
 <section class="screen" id="s-exp"><div class="room">
   <div class="room-head">
     <h2 id="exp-titulo">Parte 1 de 2</h2>
-    <p>Observe los cinco videos y califique cada uno. Puede ampliar cualquiera para verlo en detalle.</p>
+    <p>Primero observe los cinco videos en conjunto; después, en las repeticiones, fíjese en cada uno por separado antes de calificarlo. Puede ampliar cualquiera para verlo en detalle.</p>
   </div>
   <div class="grid" id="grid"></div>
 </div>
@@ -313,9 +314,7 @@ function iniciarExp(n) {
   ver("s-exp"); estado();
 }
 function minimo() {
-  const vids = [...document.querySelectorAll(".tile video")];
-  const d = Math.max(0, ...vids.map(v => isFinite(v.duration) ? v.duration : 0));
-  return Math.max(C.minSegundos || 0, Math.ceil(d));
+  return C.minSegundos || 0;
 }
 function estado() {
   if (!E) return;
