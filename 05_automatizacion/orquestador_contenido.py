@@ -35,8 +35,8 @@ RUNS = 10
 TIEMPO_MAX_S = 400          # video de 60 s: si no termina en este tiempo, la prueba se marca incompleta
 SALIDA = Path("experimentos_contenido")
 
-# "Sin ABR" (fixed): en cada video, la calidad más alta que no supera 3500 kbps (el mismo nivel
-# que Sintel q3). Índice dentro de la lista de calidades ordenada de menor a mayor bitrate.
+# "Sin ABR" (fixed): en cada video, la calidad más alta que no supera 3500 kbps.
+# Índice dentro de la lista de calidades ordenada de menor a mayor bitrate.
 VIDEOS = {
     #  id en DASHLab          índice Sin ABR   (bitrate fijo)
     "akiyo_60s":              0,   # 313 kbps (única calidad)
